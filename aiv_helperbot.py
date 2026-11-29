@@ -340,14 +340,14 @@ def plan(board_text, archive_text, now):
 def _patch_cloudflare():
     """Same cloudscraper patch as the archive bot: lets pywikibot talk
     to the wiki from a GitHub runner despite the Cloudflare wall."""
-import cloudscraper
+    import cloudscraper
     from pywikibot.comms import http as pwhttp
     cs = cloudscraper.create_scraper(
         browser={"browser": "chrome", "platform": "windows", "mobile": False}
     )
     cs.headers.update({
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                          "AppleWebKit/537.36 (KHTML, like Gecko) "
+                      "AppleWebKit/537.36 (KHTML, like Gecko) "
                       "Chrome/120.0.0.0 Safari/537.36",
         "Accept": "application/json, text/plain, */*",
         "Accept-Language": "en-US,en;q=0.9",
