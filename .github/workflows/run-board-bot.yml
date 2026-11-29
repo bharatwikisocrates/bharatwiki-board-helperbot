@@ -2,7 +2,7 @@ name: Run board helperbot
 
 on:
   schedule:
-    - cron: "47 */2 * * *"  # every 2 hours, offset from the AIV bot
+    - cron: "47 */4 * * *"  # every 4 hours, offset from the AIV bot
   workflow_dispatch:
 
 permissions:
