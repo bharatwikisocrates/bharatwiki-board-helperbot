@@ -54,7 +54,7 @@ from aiv_helperbot import (  # noqa: E402
 # ============================================================
 # CONFIG - edit these before the first live run
 # ============================================================
-DRY_RUN = True
+DRY_RUN = False
 
 BOT_USER = os.environ.get("BOT_USER", "")
 BOT_PASS = os.environ.get("BOT_PASS", "")
