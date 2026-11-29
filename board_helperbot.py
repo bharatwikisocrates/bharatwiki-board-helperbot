@@ -334,7 +334,8 @@ def main():
     try:
         site = pywikibot.Site("en", "bharatpedia")
      site.login(username=BOT_USER, password=BOT_PASS)
-        print("LOGIN FAILED:", e)
+except Exception as e:
+    print("LOGIN FAILED:", e)
         return 1
     user = site.user()
     if not user:
