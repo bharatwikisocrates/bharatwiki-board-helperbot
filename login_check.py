@@ -1,0 +1,102 @@
+#!/usr/bin/env python3
+"""Pre-flight check for the AIV helperbot workflow: log in as the bot and
+fail loudly if that does not work. Without this, a wrong bot secret makes
+pywikibot prompt for a password in the middle of the run and the run
+still shows green while every save quietly fails.
+
+Exit codes:
+  0  login works
+  1  login failed for a real reason (bad secret, bad config, ...)
+  3  the wiki API is answering 403 (Cloudflare challenge) from this
+     runner right now, so no login could even be attempted
+
+A 403 is not a bot fault and nothing is lost by skipping: reports stay
+queued and the next scheduled run retries. The workflow treats exit 3
+as "skip this run quietly" instead of a failure. A real login failure
+still exits 1 and fails the run loudly.
+"""
+
+import subprocess
+import sys
+import time
+
+ATTEMPTS = 3
+WAIT_SECONDS = 300
+
+API_URL = "https://en.bharatpedia.org/w/api.php"
+
+
+def api_status():
+    """HTTP status of a plain API call, or None if it could not be made."""
+    try:
+        import aiv_helperbot  # noqa: F401  (importing applies the patch)
+        from pywikibot.comms import http as pwhttp
+        r = pwhttp.session.get(
+            API_URL,
+            params={"action": "query", "meta": "siteinfo", "format": "json"},
+            timeout=30,
+        )
+        return r.status_code
+    except Exception:
+        return None
+
+
+def single_attempt():
+    import aiv_helperbot
+    import pywikibot
+
+    try:
+        pywikibot.config.max_retries = 2
+        pywikibot.config.retry_wait = 10
+    except Exception:
+        pass
+
+    status = api_status()
+    if status == 403:
+        print("BLOCKED: wiki API returned 403 (Cloudflare challenge)")
+        return 3
+
+    try:
+        site = pywikibot.Site("en", "bharatpedia")
+        site.login(username=aiv_helperbot.BOT_USER, password=aiv_helperbot.BOT_PASS)
+        user = site.user()
+    except BaseException:
+        if api_status() == 403:
+            print("BLOCKED: wiki API returned 403 (Cloudflare challenge)")
+            return 3
+        raise
+
+    if not user:
+        print("LOGIN CHECK FAILED: not logged in")
+        return 1
+    print("LOGIN CHECK OK: logged in as %s" % user)
+    return 0
+
+
+def main():
+    if "--attempt" in sys.argv:
+        sys.exit(single_attempt())
+
+    last_code = 1
+    for attempt in range(1, ATTEMPTS + 1):
+        print("Login check attempt %d of %d..." % (attempt, ATTEMPTS),
+              flush=True)
+        result = subprocess.run([sys.executable, __file__, "--attempt"])
+        last_code = result.returncode
+        if last_code == 0:
+            return
+        if attempt < ATTEMPTS:
+            print("Attempt %d failed (exit %d). Waiting %ds before retrying..."
+                  % (attempt, last_code, WAIT_SECONDS), flush=True)
+            time.sleep(WAIT_SECONDS)
+
+    if last_code == 3:
+        print("LOGIN CHECK SKIPPED: wiki API is Cloudflare-blocked from "
+              "this runner; nothing was changed and the next run will retry")
+        sys.exit(3)
+    print("LOGIN CHECK FAILED: all attempts failed")
+    sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()
