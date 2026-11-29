@@ -331,10 +331,9 @@ def main():
         print("ERROR: set BOT_USER and BOT_PASS (GitHub Secrets in Actions)")
         return 1
     _patch_cloudflare()
-    site = pywikibot.Site("en", "bharatpedia")
     try:
-        site.login(username=BOT_USER, password=BOT_PASS)
-    except Exception as e:
+        site = pywikibot.Site("en", "bharatpedia")
+     site.login(username=BOT_USER, password=BOT_PASS)
         print("LOGIN FAILED:", e)
         return 1
     user = site.user()
