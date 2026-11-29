@@ -30,6 +30,7 @@ jobs:
           BOT_USER: ${{ secrets.BOT_USER }}
           BOT_PASS: ${{ secrets.BOT_PASS }}
         run: |
+          set +e
           python login_check.py
           echo "code=$?" >> "$GITHUB_OUTPUT"
         continue-on-error: true
