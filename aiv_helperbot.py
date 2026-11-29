@@ -46,7 +46,7 @@ from datetime import datetime, timedelta, timezone
 # CONFIG - edit these before the first live run
 # ============================================================
 # Set DRY_RUN = False only after a dry run prints the right plan.
-DRY_RUN = True
+DRY_RUN = False
 
 # Bot login: read from the environment in Actions, or fill in directly
 # when running by hand (same fill-in-at-the-top style as the other bots).
