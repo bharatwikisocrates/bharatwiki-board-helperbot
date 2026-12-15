@@ -7,13 +7,17 @@ still shows green while every save quietly fails.
 Exit codes:
   0  login works
   1  login failed for a real reason (bad secret, bad config, ...)
-  3  the wiki API is answering 403 (Cloudflare challenge) from this
-     runner right now, so no login could even be attempted
+  3  the wiki API cannot be reached from this runner right now
+     (403 challenge, 429, 503, or the call itself failed), so no
+     login could even be attempted
 
-A 403 is not a bot fault and nothing is lost by skipping: reports stay
+That is not a bot fault and nothing is lost by skipping: reports stay
 queued and the next scheduled run retries. The workflow treats exit 3
-as "skip this run quietly" instead of a failure. A real login failure
-still exits 1 and fails the run loudly.
+as "skip this run quietly" instead of a failure. A login failure while
+the API answers 200 is a real fault (bad secret, bad config) and still
+exits 1 and fails the run loudly. Every attempt prints the exact API
+status it saw, so a failing run log names the cause instead of only
+showing a 10 minute failure.
 """
 
 import subprocess
@@ -37,8 +41,15 @@ def api_status():
             timeout=30,
         )
         return r.status_code
-    except Exception:
+    except Exception as exc:
+        print("API call failed before any HTTP status: %s"
+              % type(exc).__name__, flush=True)
         return None
+
+
+def blocked_status(status):
+    """True when the runner cannot reach the API, so login is moot."""
+    return status is None or status in (403, 429, 503)
 
 
 def single_attempt():
@@ -52,17 +63,24 @@ def single_attempt():
         pass
 
     status = api_status()
-    if status == 403:
-        print("BLOCKED: wiki API returned 403 (Cloudflare challenge)")
+    print("API status before login: %s" % status, flush=True)
+    if blocked_status(status):
+        print("BLOCKED: wiki API unreachable from this runner "
+              "(status %s)" % status)
         return 3
 
     try:
         site = pywikibot.Site("en", "bharatpedia")
-        site.login(username=aiv_helperbot.BOT_USER, password=aiv_helperbot.BOT_PASS)
+        site.login(username=aiv_helperbot.BOT_USER,
+                   password=aiv_helperbot.BOT_PASS)
         user = site.user()
-    except BaseException:
-        if api_status() == 403:
-            print("BLOCKED: wiki API returned 403 (Cloudflare challenge)")
+    except BaseException as exc:
+        status = api_status()
+        print("Login raised %s; API status after it: %s"
+              % (type(exc).__name__, status), flush=True)
+        if blocked_status(status):
+            print("BLOCKED: wiki API unreachable from this runner "
+                  "(status %s)" % status)
             return 3
         raise
 
@@ -91,8 +109,8 @@ def main():
             time.sleep(WAIT_SECONDS)
 
     if last_code == 3:
-        print("LOGIN CHECK SKIPPED: wiki API is Cloudflare-blocked from "
-              "this runner; nothing was changed and the next run will retry")
+        print("LOGIN CHECK SKIPPED: wiki API unreachable from this "
+              "runner; nothing was changed and the next run will retry")
         sys.exit(3)
     print("LOGIN CHECK FAILED: all attempts failed")
     sys.exit(1)
