@@ -24,7 +24,7 @@ jobs:
       - name: Install requirements
         run: pip install -r requirements.txt
 
-      - name: Login check (skip quietly on Cloudflare 403)
+      - name: Login check (skip quietly when API unreachable)
         id: login
         env:
           BOT_USER: ${{ secrets.BOT_USER }}
@@ -43,7 +43,7 @@ jobs:
         run: python aiv_helperbot.py
 
       - name: Fail the run on a real login failure
-        if: steps.login.outputs.code == '1'
+        if: steps.login.outputs.code != '0' && steps.login.outputs.code != '3'
         run: |
-          echo "Login check failed for a real reason, not a 403."
+          echo "Login check failed for a real reason (exit ${{ steps.login.outputs.code }}), API was reachable."
           exit 1
