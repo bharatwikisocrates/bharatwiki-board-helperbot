@@ -365,7 +365,11 @@ def main():
     _patch_cloudflare()
     try:
         site = pywikibot.Site("en", "bharatpedia")
-        site.login(username=BOT_USER, password=BOT_PASS)
+        # APISite.login() takes no username/password arguments in
+        # pywikibot 9+; the password goes through ClientLoginManager.
+        from pywikibot.login import ClientLoginManager
+        ClientLoginManager(password=BOT_PASS, site=site,
+                           user=BOT_USER).login_to_site()
     except Exception as e:
         print("LOGIN FAILED:", e)
         return 1
