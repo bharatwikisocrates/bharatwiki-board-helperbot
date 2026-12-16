@@ -71,8 +71,12 @@ def single_attempt():
 
     try:
         site = pywikibot.Site("en", "bharatpedia")
-        site.login(username=aiv_helperbot.BOT_USER,
-                   password=aiv_helperbot.BOT_PASS)
+        # APISite.login() takes no username/password arguments in
+        # pywikibot 9+; the password goes through ClientLoginManager.
+        from pywikibot.login import ClientLoginManager
+        ClientLoginManager(password=aiv_helperbot.BOT_PASS,
+                           site=site,
+                           user=aiv_helperbot.BOT_USER).login_to_site()
         user = site.user()
     except BaseException as exc:
         status = api_status()
