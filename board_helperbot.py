@@ -357,7 +357,14 @@ def main():
     except Exception as e:
         print("LOGIN FAILED:", e)
         return 1
-    user = site.user()
+    # site.user() stays None here because user-config names no user;
+    # verify the session through raw userinfo on the shared session.
+    from pywikibot.comms import http as pwhttp
+    info = pwhttp.session.get(
+        "https://en.bharatpedia.org/w/api.php",
+        params={"action": "query", "meta": "userinfo", "format": "json"},
+        timeout=30).json()["query"]["userinfo"]
+    user = info.get("name") if info.get("id") else None
     if not user:
         print("LOGIN FAILED: not logged in")
         return 1
