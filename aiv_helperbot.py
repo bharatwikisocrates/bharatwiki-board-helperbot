@@ -356,6 +356,26 @@ def _patch_cloudflare():
         pwhttp.session = cs
 
 
+def _raw_login():
+    """Log in with the bot password through action=login on the shared
+    cloudscraper session. Pywikibot ClientLoginManager login fails on
+    this wiki, raw action=login succeeds (proven in run 47 log)."""
+    from pywikibot.comms import http as pwhttp
+    api = "https://en.bharatpedia.org/w/api.php"
+    tok = pwhttp.session.get(
+        api, params={"action": "query", "meta": "tokens", "type": "login",
+                     "format": "json"}, timeout=30
+    ).json()["query"]["tokens"]["logintoken"]
+    r = pwhttp.session.post(
+        api, data={"action": "login", "lgname": BOT_USER,
+                   "lgpassword": BOT_PASS, "lgtoken": tok,
+                   "format": "json"}, timeout=30)
+    result = r.json().get("login", {})
+    if result.get("result") != "Success":
+        raise RuntimeError("raw login failed: %s" % r.text[:200])
+    return result.get("lgusername")
+
+
 def main():
     import pywikibot
 
@@ -365,11 +385,7 @@ def main():
     _patch_cloudflare()
     try:
         site = pywikibot.Site("en", "bharatpedia")
-        # APISite.login() takes no username/password arguments in
-        # pywikibot 9+; the password goes through ClientLoginManager.
-        from pywikibot.login import ClientLoginManager
-        ClientLoginManager(password=BOT_PASS, site=site,
-                           user=BOT_USER).login_to_site()
+        _raw_login()
     except Exception as e:
         print("LOGIN FAILED:", e)
         return 1
