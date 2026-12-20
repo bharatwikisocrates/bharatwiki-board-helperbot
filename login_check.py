@@ -69,10 +69,6 @@ def single_attempt():
               "(status %s)" % status)
         return 3
 
-    # Debug: raw bot-password login, print exact result and reason.
-    print("BOT_USER=%r BOT_PASS length=%d"
-          % (aiv_helperbot.BOT_USER, len(aiv_helperbot.BOT_PASS or "")),
-          flush=True)
     try:
         from pywikibot.comms import http as pwhttp
         tok = pwhttp.session.get(
@@ -86,21 +82,12 @@ def single_attempt():
                   "lgpassword": aiv_helperbot.BOT_PASS, "lgtoken": tok,
                   "format": "json"},
             timeout=30)
-        print("RAW LOGIN status=%s body=%s" % (r.status_code, r.text[:300]),
-              flush=True)
+        result = r.json().get("login", {})
+        print("RAW LOGIN status=%s result=%s user=%s"
+              % (r.status_code, result.get("result"),
+                 result.get("lgusername")), flush=True)
+        user = result.get("lgusername") if result.get("result") == "Success" else None
     except Exception as exc:
-        print("RAW LOGIN raised %s: %s" % (type(exc).__name__, exc),
-              flush=True)
-    try:
-        site = pywikibot.Site("en", "bharatpedia")
-        # APISite.login() takes no username/password arguments in
-        # pywikibot 9+; the password goes through ClientLoginManager.
-        from pywikibot.login import ClientLoginManager
-        ClientLoginManager(password=aiv_helperbot.BOT_PASS,
-                           site=site,
-                           user=aiv_helperbot.BOT_USER).login_to_site()
-        user = site.user()
-    except BaseException as exc:
         status = api_status()
         print("Login raised %s; API status after it: %s"
               % (type(exc).__name__, status), flush=True)
