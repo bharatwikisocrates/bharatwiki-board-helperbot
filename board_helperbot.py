@@ -353,7 +353,7 @@ def main():
     _patch_cloudflare()
     try:
         site = pywikibot.Site("en", "bharatpedia")
-     _raw_login()
+        _raw_login()
     except Exception as e:
         print("LOGIN FAILED:", e)
         return 1
