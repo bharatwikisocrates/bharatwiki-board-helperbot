@@ -4,6 +4,7 @@
 mylang = 'en'
 family = 'bharatpedia'
 family_files['bharatpedia'] = 'families/bharatpedia_family.py'
+usernames['bharatpedia']['en'] = 'BoardHelperbot'
 
 put_throttle = 10
 max_retries = 5
