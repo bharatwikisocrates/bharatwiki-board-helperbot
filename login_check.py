@@ -69,6 +69,28 @@ def single_attempt():
               "(status %s)" % status)
         return 3
 
+    # Debug: raw bot-password login, print exact result and reason.
+    print("BOT_USER=%r BOT_PASS length=%d"
+          % (aiv_helperbot.BOT_USER, len(aiv_helperbot.BOT_PASS or "")),
+          flush=True)
+    try:
+        from pywikibot.comms import http as pwhttp
+        tok = pwhttp.session.get(
+            API_URL,
+            params={"action": "query", "meta": "tokens", "type": "login",
+                    "format": "json"},
+            timeout=30).json()["query"]["tokens"]["logintoken"]
+        r = pwhttp.session.post(
+            API_URL,
+            data={"action": "login", "lgname": aiv_helperbot.BOT_USER,
+                  "lgpassword": aiv_helperbot.BOT_PASS, "lgtoken": tok,
+                  "format": "json"},
+            timeout=30)
+        print("RAW LOGIN status=%s body=%s" % (r.status_code, r.text[:300]),
+              flush=True)
+    except Exception as exc:
+        print("RAW LOGIN raised %s: %s" % (type(exc).__name__, exc),
+              flush=True)
     try:
         site = pywikibot.Site("en", "bharatpedia")
         # APISite.login() takes no username/password arguments in
