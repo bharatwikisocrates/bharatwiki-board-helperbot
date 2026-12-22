@@ -275,6 +275,7 @@ def plan_board(board, board_text, archive_text, archive_no, now):
             "%s/Archive %d" % (board["title"], archive_no), new_board)
 
     return {
+        "moved": moved if eligible else "",
         "sections": sections,
         "eligible": eligible,
         "new_board": new_board,
@@ -368,6 +369,7 @@ def main():
         return 0
 
     now = datetime.now(timezone.utc)
+    failures = []
     for board in BOARDS:
         title = board["title"]
         page = pywikibot.Page(site, title)
@@ -400,16 +402,61 @@ def main():
             apage = pywikibot.Page(site, archive_title)
         if DRY_RUN:
             continue
-        apage.text = result["new_archive"]
-        apage.save(summary=EDIT_SUMMARY_ARCHIVE % {
-            "n": len(result["eligible"]), "archive": archive_title})
-        page.text = result["new_board"]
-        page.save(summary=EDIT_SUMMARY_ARCHIVE % {
-            "n": len(result["eligible"]), "archive": archive_title})
+        try:
+            apage.text = result["new_archive"]
+            apage.save(summary=EDIT_SUMMARY_ARCHIVE % {
+                "n": len(result["eligible"]), "archive": archive_title})
+        except Exception as e:
+            # Creating a new archive page in the Bharatpedia namespace
+            # needs autoconfirmed or sysop; the bot flag alone cannot
+            # do it (proven 22 Dec 2026, run 52). On rotation, fall
+            # back to appending to the current archive instead of
+            # crashing the whole run and blocking every later board.
+            if not result["rotate"]:
+                print("%s: archive save failed (%s), board skipped, "
+                      "later boards continue" % (title, e))
+                failures.append(title)
+                continue
+            prev_title = "%s/Archive %d" % (title, result["archive_no"] - 1)
+            print("  %s could not be created (%s); appending to %s "
+                  "instead. Create %s by hand to resume rotation."
+                  % (archive_title, e, prev_title, archive_title))
+            apage = pywikibot.Page(site, prev_title)
+            base = apage.text if apage.exists() else \
+                archive_header(title, result["archive_no"] - 1) + "\n"
+            apage.text = base.rstrip("\n") + "\n" + result["moved"]
+            archive_title = prev_title
+            try:
+                apage.save(summary=EDIT_SUMMARY_ARCHIVE % {
+                    "n": len(result["eligible"]),
+                    "archive": archive_title})
+            except Exception as e2:
+                print("%s: fallback archive save failed (%s), board "
+                      "skipped, later boards continue" % (title, e2))
+                failures.append(title)
+                continue
+            # Undo the archive-link rotation in the board text.
+            result["new_board"] = result["new_board"].replace(
+                "%s/Archive %d" % (title, result["archive_no"]), prev_title)
+        try:
+            page.text = result["new_board"]
+            page.save(summary=EDIT_SUMMARY_ARCHIVE % {
+                "n": len(result["eligible"]), "archive": archive_title})
+        except Exception as e:
+            # Archive already saved; sections would duplicate on the
+            # next run if this is not flagged loudly.
+            print("%s: ARCHIVE SAVED but board save failed (%s). "
+                  "Check for duplicates before the next run."
+                  % (title, e))
+            failures.append(title)
+            continue
         print("  archived to %s" % archive_title)
 
     if DRY_RUN:
         print("DRY RUN: no edits made. Set DRY_RUN = False to go live.")
+    if failures:
+        print("FAILED boards: %s" % ", ".join(failures))
+        return 1
     return 0
 
 
