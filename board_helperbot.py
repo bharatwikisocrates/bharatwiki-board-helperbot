@@ -16,11 +16,10 @@ One bot that watches every admin and community board, not only AIV:
       anew-closed boilerplate) and the closure is at least 24 hours old.
   * The Village Pump pages (technical, policy, proposals,
     miscellaneous, idea lab, foundation)
-    - level-2 discussions; a discussion is archived once it is closed
-      with {{atop}}...{{abot}} and the closure is at least 24 hours
-      old, or once its last comment is at least VP_INACTIVE_DAYS old
-      (the Village pump archive index itself says: "Closed and
-      inactive discussions are moved to these archive pages").
+    - level-2 discussions; a discussion is archived only once it is
+      closed with {{atop}}...{{abot}} and the closure is at least 24
+      hours old. Open discussions are never archived, however old
+      they are (agreed at Village pump (miscellaneous), 22 Dec 2026).
 
 Safety rules, same spirit as the AIV bot:
   * Never archives an open section, a section closed less than the
@@ -63,9 +62,6 @@ SHUTOFF_PAGE = "User:BoardHelperbot/shutoff"
 
 # A closed section stays on its board this long before archiving.
 WAIT_HOURS = 24
-# Village Pump only: an open discussion with no new comment for this
-# many days counts as inactive and is archived.
-VP_INACTIVE_DAYS = 30
 # Start a new numbered archive once the current one passes either limit.
 ARCHIVE_MAX_BYTES = 100000
 ARCHIVE_MAX_SECTIONS = 150
@@ -85,8 +81,8 @@ VP_PAGES = [
 
 # Board definitions. level = heading level of one report/discussion.
 # container = level-2 heading the reports sit under (None = the whole
-# page after the intro). kind = "noticeboard" (closed-only) or
-# "villagepump" (closed, or inactive when open).
+# page after the intro). kind = "noticeboard" or "villagepump"; both
+# archive closed sections only.
 BOARDS = [
     {
         "title": "Bharatpedia:Administrators' noticeboard",
@@ -210,11 +206,7 @@ def eligible_to_archive(body, kind, now):
         if closed is None:
             return False
         return now - closed >= timedelta(hours=WAIT_HOURS)
-    if kind == "villagepump":
-        last = max_timestamp(body)
-        if last is None:
-            return False
-        return now - last >= timedelta(days=VP_INACTIVE_DAYS)
+    # Open discussions stay on the board, however old they are.
     return False
 
 
